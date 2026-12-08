@@ -1,115 +1,148 @@
-# 🍱 Smart Canteen (Aplikasi Pemesanan Kantin Sekolah Tanpa Antre)
 
-Proyek Akhir / UKK SMK Kelas XII Rekayasa Perangkat Lunak (RPL).
+# 🍽️ Smart Canteen
 
-Aplikasi mobile Android berbasis **Flutter** dan **Firebase** (Authentication, Cloud Firestore, Cloud Messaging) yang memungkinkan siswa memesan makanan dari kelas sebelum bel istirahat, serta menerima notifikasi saat pesanan siap diambil di kantin sekolah.
+**Aplikasi Pemesanan Kantin Sekolah Tanpa Antre**
 
----
+Smart Canteen adalah aplikasi berbasis Android yang dibuat untuk mempermudah proses pemesanan makanan dan minuman di lingkungan sekolah. Aplikasi ini membantu siswa memesan makanan tanpa harus mengantre secara langsung, serta membantu penjual mengelola menu dan pesanan dengan lebih mudah.
 
-## 🚀 Fitur Utama
+## 📱 Fitur Utama
 
-### 👨‍🎓 Role: Siswa (Pembeli)
-- **Registrasi & Login**: Form pendaftaran khusus siswa mencakup Nama Lengkap, Kelas (misal: `XII RPL 1`), Email, dan Password.
-- **Katalog Menu Real-time**:
-  - Filter kategori (*Makanan Berat*, *Snack*, *Minuman*).
-  - Kolom pencarian menu instan.
-  - Indikator stok harian (Otomatis terkunci/disabled jika stok habis atau dinonaktifkan oleh penjual via `StreamBuilder`).
-- **Keranjang & Catatan Khusus**:
-  - Pengaturan jumlah pesanan (*increment/decrement*).
-  - Tambah catatan per menu (contoh: *"Sambal dipisah"*, *"Es sedikit"*).
-  - Metode pembayaran: **Bayar di Tempat / Tunai saat Pengambilan (COD Kantin)**.
-- **Checkout Aman (Firestore Transaction)**:
-  - Generate nomor antrean otomatis unik (misal: `#A-001`).
-  - Pengurangan stok menggunakan transaksi database Firestore untuk mencegah *race condition*.
-- **Notifikasi Push (FCM)**:
-  - Menerima notifikasi otomatis ketika penjual mengubah status menjadi **Siap Diambil**.
-- **Pantau Status Pesanan**:
-  - Layar *Pesanan Saya* dengan status dinamis (*Menunggu* ⏳, *Dimasak* 🔥, *Siap Diambil* ✅, *Selesai* 🏁).
+### 👨‍🎓 Siswa
+- Registrasi dan login akun.
+- Melihat daftar makanan dan minuman.
+- Melihat detail menu dan harga.
+- Melihat foto produk.
+- Menambahkan menu ke keranjang.
+- Melakukan checkout pesanan.
+- Melihat status dan riwayat pesanan.
+- Menerima notifikasi pesanan.
 
----
+### 🧑‍🍳 Penjual
+- Login sebagai penjual.
+- Menambahkan menu makanan dan minuman.
+- Mengedit informasi menu.
+- Menghapus menu.
+- Mengunggah foto produk.
+- Mengelola stok menu.
+- Melihat dan mengelola pesanan.
+- Memperbarui status pesanan.
 
-### 👨‍🍳 Role: Penjual (Pengelola Kantin / Multi-Stand)
-- **Nama Stand / Kantin**: Saat registrasi akun penjual, penjual dapat mengisi nama standnya (contoh: *Kantin Bu Siti*, *Stand Es Segar*).
-- **Dashboard Pesanan Khusus Stand**:
-  - Penjual hanya menerima dan mengelola pesanan yang ditujukan ke stand miliknya (`where('penjualId', isEqualTo: currentUserId)`).
-  - Pesanan baru dari siswa langsung muncul seketika tanpa refresh manual.
-  - Filter pesanan berdasarkan status: *Semua*, *Menunggu*, *Dimasak*, *Siap Diambil*, *Selesai*.
-  - Notifikasi otomatis masuk ke HP penjual bersangkutan saat ada pesanan baru.
-- **Kelola Menu per Stand**:
-  - Penjual menambah dan mengedit menu khusus untuk stand miliknya.
-  - Nama stand otomatis disematkan pada setiap menu yang dibuat.
+## 🛠️ Teknologi yang Digunakan
 
----
+| Teknologi | Kegunaan |
+|---|---|
+| Flutter | Pengembangan aplikasi Android |
+| Dart | Bahasa pemrograman |
+| Firebase Authentication | Autentikasi pengguna |
+| Cloud Firestore | Database aplikasi |
+| Firebase Cloud Messaging | Notifikasi |
+| ImgBB API | Penyimpanan gambar produk |
+| Provider | State management |
+| Material 3 | Desain antarmuka |
 
-### 🛍️ Fitur Multi-Pedagang: Split-Order (Opsi B)
-- **Pesan Campur Sekaligus**: Siswa dapat memasukkan menu dari beberapa stand pedagang berbeda ke dalam satu keranjang (contoh: Nasi Ayam dari *Stand Bu Siti* + Es Teh dari *Stand Es Segar*).
-- **Otomatis Dipecah (*Auto-Split*)**: Saat siswa menekan **Pesan Sekarang**, sistem secara otomatis:
-  1. Memecah pesanan menjadi dokumen pesanan terpisah untuk masing-masing stand.
-  2. Memberikan nomor antrean untuk masing-masing stand (misal: `#A-001 (Kantin Bu Siti)` dan `#A-002 (Stand Es Segar)`).
-  3. Mengirimkan notifikasi FCM secara spesifik hanya ke pedagang stand terkait.
-- **Tracking Transparan**: Di halaman *Pesanan Saya*, siswa dapat melihat status setiap pesanan per stand secara mandiri. Notifikasi FCM akan berbunyi saat masing-masing stand telah menyiapkan makanannya.
+## 🎨 Tampilan Aplikasi
 
----
+Smart Canteen menggunakan desain antarmuka modern dengan dominasi warna biru.
 
-## 🏗️ Struktur Arsitektur Kode
+- Primary: `#1565C0`
+- Secondary: `#42A5F5`
+- Dark Navy: `#0D1B2A`
+- Background: `#F4F8FF`
 
-```
-lib/
-├── main.dart                        # Inisialisasi Firebase, FCM & Local Notification
-├── models/
-│   ├── user_model.dart              # Model User (uid, nama, email, role, kelas, fcmToken)
-│   ├── menu_model.dart              # Model Menu (menuId, namaMenu, kategori, harga, stok, gambarUrl, isAvailable)
-│   ├── cart_item_model.dart         # Model Keranjang Belanja
-│   └── order_model.dart             # Model Pesanan (nomorAntrean, status, items, siswaId, totalHarga, dll)
-├── providers/
-│   ├── auth_provider.dart           # AppAuthProvider (State management otentikasi)
-│   └── cart_provider.dart           # CartProvider (State management keranjang belanja)
-├── services/
-│   ├── auth_service.dart            # Firebase Auth & Firestore User Management
-│   ├── menu_service.dart            # Cloud Firestore Menu CRUD & Streams
-│   ├── order_service.dart           # Cloud Firestore Order Transactions & Status Updates
-│   └── fcm_service.dart             # Pengiriman FCM v1 API langsung via Service Account (Bebas Cloud Functions)
-├── screens/
-│   ├── auth/
-│   │   ├── splash_screen.dart       # Splash & redirect otomatis berdasarkan Role
-│   │   ├── login_screen.dart        # Login Form
-│   │   └── register_screen.dart     # Registrasi Siswa/Penjual
-│   ├── siswa/
-│   │   ├── siswa_home_screen.dart   # Katalog menu & filter
-│   │   ├── cart_screen.dart         # Keranjang & checkout COD
-│   │   ├── order_success_screen.dart# Konfirmasi sukses & nomor antrean
-│   │   └── pesanan_saya_screen.dart # Riwayat pesanan siswa
-│   └── penjual/
-│       ├── penjual_home_screen.dart # Dashboard pesanan kantin
-│       ├── kelola_menu_screen.dart  # Katalog kelola menu penjual
-│       └── tambah_edit_menu_screen.dart # Form tambah/edit menu
-├── widgets/
-│   ├── menu_card_siswa.dart         # Kartu menu dengan tombol tambah/kurang instan
-│   ├── badge_cart_icon.dart         # Icon keranjang dengan badge jumlah item
-│   └── order_status_badge.dart      # Badge warna status pesanan
-└── utils/
-    ├── app_colors.dart              # Skema warna aplikasi
-    ├── app_theme.dart               # Konfigurasi Theme Material 3 & Font Poppins
-    └── constants.dart               # Konstanta koleksi Firestore & Role
-```
+## ⚙️ Persyaratan
 
----
+Sebelum menjalankan project, pastikan perangkat sudah memiliki:
 
-## ⚙️ Panduan Setup & Menjalankan
+- Flutter SDK
+- Dart SDK
+- Android Studio atau Android SDK
+- Visual Studio Code atau Antigravity
+- Koneksi internet
 
-1. **Unduh dependencies**:
+## 🚀 Cara Menjalankan Project
+
+1. Clone repository:
+
+   ```bash
+   git clone https://github.com/USERNAME/REPOSITORY.git
+   ```
+
+2. Masuk ke folder project:
+
+   ```bash
+   cd ahmadwahyucanttenn
+   ```
+
+3. Install dependencies:
+
    ```bash
    flutter pub get
    ```
 
-2. **Hubungkan Firebase**:
-   - Daftarkan aplikasi di [Firebase Console](https://console.firebase.google.com).
-   - Letakkan file konfigurasi `google-services.json` ke folder `android/app/`.
-   - Unduh **Private Key Service Account** dari Firebase Console (*Project settings* > *Service accounts*) dan simpan ke `assets/service_account.json`.
+4. Konfigurasikan Firebase dan ImgBB sesuai konfigurasi project.
 
-3. **Jalankan Aplikasi**:
+5. Jalankan aplikasi:
+
    ```bash
    flutter run
    ```
 
-Lihat panduan lengkap di file artifact [SmartCanteen_Setup_Guide.md](file:///C:/Users/USER/.gemini/antigravity/brain/ed61d0f9-519c-4bc7-9213-4d3653600081/SmartCanteen_Setup_Guide.md).
+## 🔥 Konfigurasi Firebase
+
+Project ini menggunakan Firebase untuk autentikasi, database, dan notifikasi.
+
+Konfigurasi yang diperlukan:
+
+- Firebase Authentication dengan Email/Password.
+- Cloud Firestore.
+- Firebase Cloud Messaging.
+- File konfigurasi Android `google-services.json`.
+
+## 🖼️ Konfigurasi ImgBB
+
+ImgBB digunakan untuk mengunggah dan menyimpan gambar menu.
+
+Pastikan API Key ImgBB sudah dikonfigurasikan pada file konfigurasi lokal project. Jangan membagikan API Key atau memasukkannya ke repository publik.
+
+## 📂 Struktur Project
+
+```text
+ahmadwahyucanttenn/
+├── android/
+├── assets/
+├── lib/
+│   ├── models/
+│   ├── providers/
+│   ├── screens/
+│   │   ├── auth/
+│   │   ├── siswa/
+│   │   └── penjual/
+│   ├── services/
+│   ├── utils/
+│   └── main.dart
+├── test/
+├── pubspec.yaml
+└── README.md
+```
+
+## 🎯 Tujuan Pengembangan
+
+Aplikasi Smart Canteen dikembangkan untuk:
+
+1. Mengurangi antrean saat jam istirahat sekolah.
+2. Mempermudah siswa dalam memesan makanan.
+3. Membantu penjual mengelola menu dan pesanan.
+4. Memanfaatkan teknologi digital dalam lingkungan sekolah.
+
+## 👨‍💻 Pengembang
+
+**Ahmad Wahyu Abadi Setiawan**
+
+- Kelas: XII RPL
+- Sekolah: SMK Taruna Jaya Prawira Tuban
+- Project: Smart Canteen
+- Bidang: Rekayasa Perangkat Lunak (RPL)
+
+---
+
+**Smart Canteen — Pesan Mudah, Tanpa Antre!** 💙
