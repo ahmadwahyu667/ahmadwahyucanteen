@@ -1,0 +1,158 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function currentUserPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(currentUserPath());
+    }
+
+    function userRole() {
+      return get(currentUserPath()).data.role;
+    }
+
+    function isSiswa() {
+      return hasUserProfile() && userRole() == 'siswa';
+    }
+
+    function isPenjual() {
+      return hasUserProfile() && userRole() == 'penjual';
+    }
+
+    // =========================================================
+    // KOLEKSI: users
+    // =========================================================
+    match /users/{userId} {
+      // User boleh membaca profilnya sendiri, atau profil user dengan role 'penjual'
+      // (dipakai siswa saat checkout untuk resolve penjualId & fcmToken stand).
+      allow read: if isSignedIn()
+        && (
+          request.auth.uid == userId
+          || resource.data.role == 'penjual'
+        );
+
+      // Registrasi: user hanya boleh membuat dokumen miliknya sendiri
+      // dengan role yang valid ('siswa' atau 'penjual').
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role in ['siswa', 'penjual']
+        && request.resource.data.nama is string
+        && request.resource.data.nama.size() > 0
+        && request.resource.data.email is string;
+
+      // Update profil sendiri:
+      // - Semua role hanya boleh memperbarui fcmToken saat login
+      // - Penjual juga boleh memperbarui namaStand
+      // - Tidak boleh mengubah uid, email, atau role (mencegah eskalasi role)
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fcmToken'])
+            && request.resource.data.fcmToken is string
+          )
+          || (
+            resource.data.role == 'penjual'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['namaStand'])
+            && request.resource.data.namaStand is string
+            && request.resource.data.namaStand.size() > 0
+          )
+        );
+
+      // Tidak ada fitur hapus akun user di Firestore
+      allow delete: if false;
+    }
+
+    // =========================================================
+    // KOLEKSI: menus
+    // =========================================================
+    match /menus/{menuId} {
+      // Siswa (katalog menu & checkout) dan Penjual (kelola menu & klaim menu lama)
+      // membutuhkan akses baca ke koleksi menus.
+      allow read: if isSignedIn();
+
+      // Hanya Penjual yang boleh menambah menu baru atas UID miliknya.
+      allow create: if isPenjual()
+        && request.resource.data.penjualId == request.auth.uid
+        && request.resource.data.namaMenu is string
+        && request.resource.data.namaMenu.size() > 0
+        && request.resource.data.kategori is string
+        && request.resource.data.harga is int
+        && request.resource.data.harga >= 0
+        && request.resource.data.stok is int
+        && request.resource.data.stok >= 0
+        && request.resource.data.isAvailable is bool;
+
+      allow update: if (
+          // Penjual boleh mengelola menu miliknya atau mengklaim menu lama (penjualId == '')
+          isPenjual()
+          && (resource.data.penjualId == request.auth.uid || resource.data.penjualId == '')
+          && request.resource.data.penjualId == request.auth.uid
+          && request.resource.data.namaMenu is string
+          && request.resource.data.namaMenu.size() > 0
+          && request.resource.data.harga is int
+          && request.resource.data.harga >= 0
+          && request.resource.data.stok is int
+          && request.resource.data.stok >= 0
+          && request.resource.data.isAvailable is bool
+        ) || (
+          // Siswa saat checkout HANYA boleh mengurangi field 'stok' pada menu yang tersedia
+          isSiswa()
+          && resource.data.isAvailable == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stok'])
+          && request.resource.data.stok is int
+          && request.resource.data.stok >= 0
+          && request.resource.data.stok < resource.data.stok
+        );
+
+      // Hanya Penjual pemilik menu (atau menu lama tak bertuan) yang boleh menghapus menu.
+      allow delete: if isPenjual()
+        && (resource.data.penjualId == request.auth.uid || resource.data.penjualId == '');
+    }
+
+    // =========================================================
+    // KOLEKSI: orders
+    // =========================================================
+    match /orders/{orderId} {
+      // Kompatibel dengan:
+      // - PenjualHomeScreen yang membaca seluruh koleksi orders lalu filter di client
+      // - _generateNomorAntrean() oleh siswa yang membaca order terakhir (limit 1)
+      // - PesananSayaScreen yang memfilter where('siswaId', isEqualTo: uid)
+      allow read: if isSignedIn();
+
+      // Hanya Siswa yang boleh membuat pesanan baru atas namanya sendiri dengan status awal 'Menunggu'.
+      allow create: if isSiswa()
+        && request.resource.data.siswaId == request.auth.uid
+        && request.resource.data.status == 'Menunggu'
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.totalHarga is int
+        && request.resource.data.totalHarga >= 0
+        && request.resource.data.createdAt is timestamp;
+
+      // Hanya Penjual terkait (atau pesanan lama tanpa penjualId) yang boleh
+      // memperbarui status pesanan atau mengklaim pesanan lama ke stand-nya.
+      allow update: if isPenjual()
+        && (resource.data.penjualId == request.auth.uid || resource.data.penjualId == '')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'penjualId', 'namaStand'])
+        && request.resource.data.status in ['Menunggu', 'Dimasak', 'Siap Diambil', 'Selesai']
+        && (
+          request.resource.data.penjualId == resource.data.penjualId
+          || (resource.data.penjualId == '' && request.resource.data.penjualId == request.auth.uid)
+        );
+
+      // Hanya Penjual yang boleh menghapus pesanan miliknya / pesanan lama tak bertuan
+      // (tombol "Hapus" data testing lama di PenjualHomeScreen).
+      allow delete: if isPenjual()
+        && (resource.data.penjualId == request.auth.uid || resource.data.penjualId == '');
+    }
+  }
+}
